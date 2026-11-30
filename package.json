@@ -16,7 +16,7 @@
     "next": {
       "sharp": "0.35.5"
     },
-    "source-map-js": "1.2.2",
+    "source-map-js": "1.2.4",
     "zod": "4.6.7"
   },
   "scripts": {
@@ -39,6 +39,6 @@
     "ci": "npm run lint && npm run typecheck && npm run test && npm run test:ai && npm run test:release && npm run test:backup-encryption && npm run build"
   },
   "devDependencies": {
-    "source-map-js": "1.2.2"
+    "source-map-js": "1.2.4"
   }
 }
