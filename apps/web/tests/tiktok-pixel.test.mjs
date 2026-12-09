@@ -7,6 +7,8 @@ const {
   ensureTikTokPixel,
   logTikTokEvent,
   wasTikTokConversionFired,
+  activateTikTokSubscribeForEventsManager,
+  tiktokTestEventCode,
   __resetTikTokPixelForTests,
   JALWA_TIKTOK_PIXEL_DEFAULT,
   JALWA_TIKTOK_PIXEL_META,
@@ -278,6 +280,42 @@ test("wiring + CSP + product record cover Jalwa Pixel ID", async () => {
   const landingAnalytics = await readFile(new URL("../lib/landing-analytics.mjs", import.meta.url), "utf8");
   assert.match(landingAnalytics, /logTikTokEvent\("InitiateCheckout"/);
   assert.match(landingAnalytics, /logTikTokEvent\("AddPaymentInfo"/);
+  assert.match(landingAnalytics, /activateTikTokSubscribeForEventsManager/);
   assert.doesNotMatch(landingAnalytics, /logTikTokEvent\("AddToCart"/);
   assert.doesNotMatch(landingAnalytics, /logTikTokEvent\("CompletePayment"/);
+});
+
+function seedPixelDom() {
+  installMockDom();
+  __resetTikTokPixelForTests();
+  const seed = document.createElement("script");
+  seed.parentNode = {
+    insertBefore(node) {
+      return node;
+    },
+  };
+  document.getElementsByTagName = () => ({ 0: seed, length: 1 });
+}
+
+test("Subscribe priming requires debug or a Test Events code", () => {
+  seedPixelDom();
+  window.location = { href: "https://watch-jalwa.com/landing1?tt_activate_subscribe=1" };
+  assert.equal(activateTikTokSubscribeForEventsManager({ value: 990 }), false);
+
+  window.location = {
+    href: "https://watch-jalwa.com/landing1?utm=T&tt_debug=1&tt_test_event_code=TEST1234AB&tt_activate_subscribe=1",
+  };
+  const tracks = [];
+  ensureTikTokPixel(JALWA_TIKTOK_PIXEL_DEFAULT);
+  assert.equal(tiktokTestEventCode(), "TEST1234AB");
+  assert.equal(window.ttq._o[JALWA_TIKTOK_PIXEL_DEFAULT].test_event_code, "TEST1234AB");
+  window.ttq.track = (event, payload, options) => {
+    tracks.push({ event, payload, options });
+  };
+  assert.equal(activateTikTokSubscribeForEventsManager({ value: 990, landing: "landing1" }), true);
+  assert.equal(tracks.length, 1);
+  assert.equal(tracks[0].event, "Subscribe");
+  assert.equal(tracks[0].payload.activation, true);
+  assert.match(tracks[0].options.event_id, /^activate-subscribe-/);
+  clearDom();
 });

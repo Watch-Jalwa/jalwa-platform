@@ -5,15 +5,55 @@
  */
 
 export const JALWA_TIKTOK_PIXEL_META = "jalwa-tiktok-pixel-id";
+export const JALWA_TIKTOK_DEBUG_META = "jalwa-tiktok-pixel-debug";
+export const JALWA_TIKTOK_TEST_EVENT_META = "jalwa-tiktok-test-event-code";
 /** Client-supplied Jalwa Pixel (landing1 / utm=T). Overridable via env. */
 export const JALWA_TIKTOK_PIXEL_DEFAULT = "DBU5R83C77UCDH70PUCG";
 
 const DEDUPE_PREFIX = "jalwa.tt.event.";
 
-function readMetaPixelId() {
+function metaContent(name) {
   if (typeof document === "undefined") return "";
-  const el = document.querySelector(`meta[name="${JALWA_TIKTOK_PIXEL_META}"]`);
+  const el = document.querySelector(`meta[name="${name}"]`);
   return String(el?.getAttribute("content") ?? "").trim();
+}
+
+function queryParam(name) {
+  if (typeof window === "undefined") return "";
+  try {
+    return new URL(window.location.href).searchParams.get(name)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function readMetaPixelId() {
+  return metaContent(JALWA_TIKTOK_PIXEL_META);
+}
+
+/** Events Manager Test Events code (TEST…) — browser Pixel + Test Events panel. */
+export function tiktokTestEventCode() {
+  const fromQuery = queryParam("tt_test_event_code") || queryParam("test_event_code");
+  const fromMeta = metaContent(JALWA_TIKTOK_TEST_EVENT_META);
+  const fromEnv =
+    typeof process !== "undefined"
+      ? String(process.env.NEXT_PUBLIC_TIKTOK_TEST_EVENT_CODE ?? "").trim()
+      : "";
+  const value = fromQuery || fromMeta || fromEnv;
+  return /^TEST[A-Z0-9]{2,64}$/i.test(value) ? value.toUpperCase() : null;
+}
+
+/** Pixel Helper / Events Manager debug — URL `tt_debug=1` or runtime meta/env. */
+export function isTikTokPixelDebugEnabled() {
+  const fromQuery = queryParam("tt_debug").toLowerCase();
+  if (fromQuery === "1" || fromQuery === "true" || fromQuery === "yes") return true;
+  const fromMeta = metaContent(JALWA_TIKTOK_DEBUG_META).toLowerCase();
+  if (fromMeta === "1" || fromMeta === "true") return true;
+  const fromEnv =
+    typeof process !== "undefined"
+      ? String(process.env.NEXT_PUBLIC_TIKTOK_PIXEL_DEBUG ?? "").trim().toLowerCase()
+      : "";
+  return fromEnv === "1" || fromEnv === "true";
 }
 
 export function resolveTikTokPixelId(override) {
@@ -114,9 +154,17 @@ export function ensureTikTokPixel(pixelIdOverride) {
     const ttq = ensureTtqStub();
     if (!ttq) return null;
     if (loadedPixelId !== pixelId) {
-      ttq.load(pixelId);
+      const testEventCode = tiktokTestEventCode();
+      ttq.load(pixelId, testEventCode ? { test_event_code: testEventCode } : {});
       loadedPixelId = pixelId;
       pageFired = false;
+      if (isTikTokPixelDebugEnabled() && typeof ttq.debug === "function") {
+        try {
+          ttq.debug(true);
+        } catch {
+          /* ignore */
+        }
+      }
     }
     if (!pageFired) {
       ttq.page();
@@ -176,6 +224,35 @@ export function logTikTokEvent(eventName, payload = {}, options = {}) {
       markTikTokConversionFired(eventName, eventId);
     }
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opt-in Events Manager activation for `Subscribe` (debug / Test Events only).
+ * Requires `tt_activate_subscribe=1` plus `tt_debug=1` and/or a `TEST…` test event code.
+ * Does not replace a real JazzCash success Subscribe for production reporting.
+ */
+export function activateTikTokSubscribeForEventsManager(params = {}) {
+  try {
+    const activate = queryParam("tt_activate_subscribe").toLowerCase();
+    if (activate !== "1" && activate !== "true" && activate !== "yes") return false;
+    if (!isTikTokPixelDebugEnabled() && !tiktokTestEventCode()) return false;
+    const eventId = `activate-subscribe-${Date.now()}`;
+    return logTikTokEvent(
+      "Subscribe",
+      {
+        contents: params.contents,
+        content_type: "product",
+        value: typeof params.value === "number" ? params.value : 990,
+        currency: params.currency ?? "PKR",
+        traffic_source: params.traffic_source,
+        landing: params.landing ?? "landing1",
+        activation: true,
+      },
+      { event_id: eventId },
+    );
   } catch {
     return false;
   }

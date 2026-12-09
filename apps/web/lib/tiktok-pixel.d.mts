@@ -10,4 +10,9 @@ export function logTikTokEvent(
   payload?: Record<string, unknown>,
   options?: { event_id?: string; pixelId?: string },
 ): boolean;
+export function tiktokTestEventCode(): string | null;
+export function isTikTokPixelDebugEnabled(): boolean;
+export function activateTikTokSubscribeForEventsManager(
+  params?: Record<string, unknown>,
+): boolean;
 export function __resetTikTokPixelForTests(): void;

@@ -3,7 +3,11 @@
  * Fires TikTok beside any existing GA4 call sites. Marketing only.
  */
 
-import { logTikTokEvent, ensureTikTokPixel } from "./tiktok-pixel.mjs";
+import {
+  activateTikTokSubscribeForEventsManager,
+  ensureTikTokPixel,
+  logTikTokEvent,
+} from "./tiktok-pixel.mjs";
 
 /** Display PKR major units for known plan codes (marketing payloads only). */
 export function landingOfferValuePkr(planCode) {
@@ -24,7 +28,7 @@ export function trackLandingView(ctx) {
     ensureTikTokPixel();
     const value = landingOfferValuePkr(ctx.planCode);
     const contentName = landingContentName(ctx.planCode, ctx.parameter);
-    logTikTokEvent("ViewContent", {
+    const payload = {
       contents: [
         {
           content_id: ctx.planCode,
@@ -42,7 +46,11 @@ export function trackLandingView(ctx) {
       landing_path: ctx.landingPath,
       package: ctx.packageCode,
       payment: ctx.payment,
-    });
+    };
+    logTikTokEvent("ViewContent", payload);
+    // Opt-in: `tt_debug=1` + `tt_activate_subscribe=1` (+ optional TEST code) primes
+    // Events Manager so Subscribe becomes Active before a JazzCash journey.
+    activateTikTokSubscribeForEventsManager(payload);
   } catch {
     /* never break landing */
   }
