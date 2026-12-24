@@ -44,15 +44,6 @@ export function LandingAnalyticsBoot(props: Props) {
       utm_content:props.utmContent,package:props.packageCode,
       parameter:props.parameter,ref:props.refCode,planCode:props.planCode,
     });
-    if (typeof window.gtag === "function") {
-      window.gtag("event", "landing_view", {
-        landing: props.landing,
-        utm: props.utm,
-        package: props.packageCode,
-        parameter: props.parameter,
-      });
-      window.gtag("event", "view_item", { item_id: props.planCode, landing: props.landing });
-    }
 
     trackLandingView({
       landing: props.landing,
@@ -63,13 +54,21 @@ export function LandingAnalyticsBoot(props: Props) {
       parameter: props.parameter,
       payment: props.payment,
     });
-  }, [props]);
+  }, [
+    props.landing,
+    props.landingPath,
+    props.planCode,
+    props.utm,
+    props.packageCode,
+    props.parameter,
+    props.payment,
+    props.utmSource,
+    props.utmMedium,
+    props.utmCampaign,
+    props.utmContent,
+    props.refCode,
+    props.he,
+  ]);
 
   return null;
-}
-
-declare global {
-  interface Window {
-    gtag?: (...args: unknown[]) => void;
-  }
 }

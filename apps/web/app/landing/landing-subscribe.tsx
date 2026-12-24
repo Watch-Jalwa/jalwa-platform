@@ -58,12 +58,6 @@ export function LandingSubscribe({
       stampUtmAttribution(attribution);
       rememberLandingMsisdn(msisdn);
 
-      if (typeof window !== "undefined" && typeof window.gtag === "function") {
-        window.gtag("event", "landing_cta", { item_id: campaign.planCode, landing: campaign.landing });
-        window.gtag("event", "subscribe", { item_id: campaign.planCode, landing: campaign.landing });
-        window.gtag("event", "begin_checkout", { item_id: campaign.planCode, landing: campaign.landing });
-      }
-
       // Persist first-touch before the wallet-link request is submitted.
       // Tracking network failures never prevent checkout.
       await captureCampaignEvent("begin_checkout", campaign);
@@ -189,10 +183,4 @@ export function LandingSubscribe({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </section>
   );
-}
-
-declare global {
-  interface Window {
-    gtag?: (...args: unknown[]) => void;
-  }
 }
