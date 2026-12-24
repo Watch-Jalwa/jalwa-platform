@@ -5,7 +5,12 @@
 
 import { logGa4Event } from "./ga4.mjs";
 import { bootGtm, pushGtmDataLayer } from "./gtm.mjs";
-import { logTikTokEvent, ensureTikTokPixel } from "./tiktok-pixel.mjs";
+import {
+  activateTikTokSubscribeForEventsManager,
+  ensureTikTokPixel,
+  logTikTokEvent,
+} from "./tiktok-pixel.mjs";
+import { captureTtclidFromLocation, queueTikTokServerEvent } from "./tiktok-events-client.mjs";
 
 const GA_SENT_TOKENS_KEY = "jalwa.ga.sent_tokens";
 const GA_VIEW_SENT_KEY = "jalwa.ga.view_sent";
@@ -62,6 +67,21 @@ function sendMarketingEvent(eventName, params) {
   bootGtm();
   logGa4Event(eventName, params);
   pushGtmDataLayer(eventName, params);
+}
+
+function dualSendTikTok(eventName, payload, options = {}) {
+  captureTtclidFromLocation();
+  const content = Array.isArray(payload.contents) ? payload.contents[0] ?? {} : {};
+  const eventId = queueTikTokServerEvent({
+    event: eventName === "PageView" ? "Pageview" : eventName,
+    ...(options.event_id ? { eventId: options.event_id } : {}),
+    ...(typeof payload.value === "number" ? { value: payload.value } : {}),
+    ...(typeof payload.currency === "string" ? { currency: payload.currency } : {}),
+    ...(content.content_id ? { contentId: String(content.content_id) } : {}),
+    ...(content.content_name ? { contentName: String(content.content_name) } : {}),
+    ...(options.orderId ? { orderId: options.orderId } : {}),
+  });
+  return logTikTokEvent(eventName, payload, { event_id: eventId });
 }
 
 function landingViewSentKey(ctx) {
@@ -158,7 +178,10 @@ export function trackLandingView(ctx) {
     sendMarketingEvent("landing_view", params);
     sendMarketingEvent("landing_page_view", params);
     sendMarketingEvent("view_item", params);
-    logTikTokEvent("ViewContent", payload);
+    dualSendTikTok("ViewContent", payload);
+    // Opt-in: `tt_debug=1` + `tt_activate_subscribe=1` (+ optional TEST code) primes
+    // Events Manager so Subscribe becomes Active before a JazzCash journey.
+    activateTikTokSubscribeForEventsManager(payload);
   } catch {
     /* never break landing */
   }
@@ -190,8 +213,8 @@ export function trackLandingCheckoutIntent(ctx) {
     const params = ga4Params(ctx, { user_state: "new" });
     sendMarketingEvent("add_to_cart", params);
     sendMarketingEvent("begin_checkout", ga4Params(ctx));
-    logTikTokEvent("InitiateCheckout", base);
-    logTikTokEvent("AddPaymentInfo", base);
+    dualSendTikTok("InitiateCheckout", base);
+    dualSendTikTok("AddPaymentInfo", base);
   } catch {
     /* never break checkout */
   }
@@ -229,7 +252,7 @@ export function trackLandingPaymentSuccess(args) {
       sendMarketingEvent(conversionEvent, params);
       markSentToken(gaToken);
     }
-    logTikTokEvent(
+    dualSendTikTok(
       "Subscribe",
       {
         contents: [
@@ -245,7 +268,7 @@ export function trackLandingPaymentSuccess(args) {
         traffic_source: args.utm,
         landing: args.landing,
       },
-      { event_id: orderId },
+      { event_id: orderId, orderId },
     );
   } catch {
     /* never break return UX */

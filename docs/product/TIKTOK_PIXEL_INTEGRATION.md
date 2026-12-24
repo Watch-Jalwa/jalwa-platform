@@ -19,9 +19,13 @@
 ```dotenv
 TIKTOK_PIXEL_ID=DBU5R83C77UCDH70PUCG
 NEXT_PUBLIC_TIKTOK_PIXEL_ID=DBU5R83C77UCDH70PUCG
+# Server-only Events API token. Never commit the real value.
+TIKTOK_EVENTS_API_ACCESS_TOKEN=
 ```
 
 Resolution: runtime meta (`jalwa-tiktok-pixel-id`) ← `TIKTOK_PIXEL_ID` ← `NEXT_PUBLIC_TIKTOK_PIXEL_ID` ← product default `DBU5R83C77UCDH70PUCG`.
+
+Browser Pixel uses TikTok’s official Array stub (`ttq.push`) so `events.js` can drain queued `page` / `track` calls, including `Subscribe` after JazzCash return.
 
 ## Event map (client-approved only)
 
@@ -45,6 +49,9 @@ Resolution: runtime meta (`jalwa-tiktok-pixel-id`) ← `TIKTOK_PIXEL_ID` ← `NE
 | --- | --- |
 | Loader / track / dedupe | `apps/web/lib/tiktok-pixel.mjs` |
 | Funnel helpers | `apps/web/lib/landing-analytics.mjs` |
+| Events API client | `apps/web/lib/tiktok-events-client.mjs` |
+| Events API server | `apps/web/lib/tiktok-events-api.mjs` |
+| Events API bridge | `apps/web/app/api/campaign/tiktok-event/route.ts` |
 | Runtime meta | `apps/web/app/tiktok-runtime-config.tsx` |
 | Site-wide boot | `apps/web/components/tiktok-pixel-boot.tsx` |
 | CSP (Next) | `apps/web/next.config.ts` |
@@ -60,6 +67,22 @@ Resolution: runtime meta (`jalwa-tiktok-pixel-id`) ← `TIKTOK_PIXEL_ID` ← `NE
 4. Pixel Helper: PageView + ViewContent on load; **only** InitiateCheckout + AddPaymentInfo on CTA (no AddToCart).
 5. Staging success that grants `subscriptionId`: return URL includes `order=` + `cv=` → one `Subscribe` beacon (no CompletePayment); reload same order → no second Subscribe.
 6. Events Manager Overview may lag ~30 minutes; use Test Events / network for immediate proof.
+
+### Events Manager activation
+
+`Subscribe` stays Inactive until TikTok receives one `Subscribe` beacon for Pixel `DBU5R83C77UCDH70PUCG`.
+
+Priming URL (replace `TEST…` with the live Test Events code). This does not replace a real paid Subscribe:
+
+```text
+https://watch-jalwa.com/landing1?utm=T&package=1&parameter=monthly10k&payment=jazzcash&tt_debug=1&tt_test_event_code=TEST…&tt_activate_subscribe=1
+```
+
+Requires `tt_activate_subscribe=1` plus `tt_debug=1` and/or a valid `TEST…` code.
+
+### Events API dual-send
+
+Browser Pixel + Events API 2.0 for the same five events, with a shared `event_id`. Funnel events generate a UUID; `Subscribe` uses the JazzCash order id. `ttclid` is stored 30 days. Dual-send is skipped when `TIKTOK_EVENTS_API_ACCESS_TOKEN` is unset; the browser Pixel still fires.
 
 ## Incident — `Subscribe` missing (Nov 2026)
 
