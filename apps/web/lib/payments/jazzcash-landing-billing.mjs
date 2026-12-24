@@ -17,11 +17,23 @@ import { paymentServiceEnabled, linkPaymentServiceWallet } from "./payment-servi
 
 function sanitizeAttribution(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const allow = ["utm", "utm_source", "utm_medium", "utm_campaign", "utm_content", "package", "parameter", "payment", "ref", "landing", "landingPath", "he"];
+  const allow = ["utm", "utm_source", "utm_medium", "utm_campaign", "utm_content", "package", "parameter", "payment", "ref", "landing", "landingPath", "he", "ttclid"];
   const out = {};
   for (const key of allow) {
     if (typeof raw[key] === "string" && raw[key].trim()) {
-      out[key] = raw[key].trim().slice(0, key === "landingPath" ? 120 : 80);
+      const max = key === "landingPath" ? 512 : key === "ttclid" ? 256 : 80;
+      out[key] = raw[key].trim().slice(0, max);
+    }
+  }
+  if (!out.ttclid && typeof raw.landingPath === "string") {
+    const match = /(?:^|[?&#])ttclid=([^&#]*)/i.exec(raw.landingPath);
+    if (match?.[1]) {
+      try {
+        const recovered = decodeURIComponent(match[1].replaceAll("+", " ")).trim().slice(0, 256);
+        if (recovered && !/preview/i.test(recovered)) out.ttclid = recovered;
+      } catch {
+        /* ignore malformed click ids */
+      }
     }
   }
   return out;
@@ -539,6 +551,14 @@ export async function startJazzcashLandingLink({ msisdn, planCode, consentToAuto
       msisdn: learner.msisdn,
       planCode,
     });
+    if (linked.requestId && linked.requestId !== requestId) {
+      await databasePool.query(
+        `update public.jazzcash_wallet_link_intents
+            set request_id = $2, updated_at = now()
+          where request_id = $1`,
+        [requestId, linked.requestId],
+      ).catch(() => {});
+    }
     return {
       checkoutMode: "payment-service",
       requestId: linked.requestId,
