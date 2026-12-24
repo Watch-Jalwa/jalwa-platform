@@ -17,6 +17,7 @@ type Campaign = {
   utm_content?: string;
   ref?: string;
   he?: string;
+  ttclid?: string;
 };
 
 const categories = [
@@ -78,6 +79,7 @@ export function LandingShell({
         utmContent={campaign.utm_content}
         refCode={campaign.ref}
         he={campaign.he}
+        ttclid={campaign.ttclid}
       />
 
       <h1 className="visually-hidden">{h1}</h1>

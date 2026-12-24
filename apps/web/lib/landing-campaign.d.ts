@@ -16,11 +16,13 @@ export function normalizeLandingCampaign(
   parameter: string;
   payment: string;
   he?: string;
+  ttclid?: string;
   ref?: string;
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
   utm_content?: string;
+  ttclid?: string;
   planCode: string;
   landing: string;
   landingPath: string;
@@ -49,4 +51,5 @@ export function attributionForBilling(campaign: {
   utm_content?: string;
   ref?: string;
   he?: string;
+  ttclid?: string;
 }): Record<string, string | undefined>;

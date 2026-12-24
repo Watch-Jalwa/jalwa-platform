@@ -11,6 +11,49 @@ function clip(value, max = 80) {
   return String(value ?? "").trim().slice(0, max);
 }
 
+const TTCLID_KEY = "jalwa_ttclid";
+const TTCLID_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function isPreviewClickId(ttclid) {
+  const value = String(ttclid ?? "").trim();
+  return Boolean(value) && (/preview/i.test(value) || /^E\.C\.P\.Preview/i.test(value) || /^E_C_P_Preview/i.test(value));
+}
+
+export function captureTtclid(searchParams) {
+  const params = searchParams instanceof URLSearchParams
+    ? searchParams
+    : new URLSearchParams(
+      typeof searchParams === "string"
+        ? searchParams
+        : Object.fromEntries(
+          Object.entries(searchParams ?? {}).flatMap(([key, value]) => {
+            const text = firstString(value);
+            return text ? [[key, text]] : [];
+          }),
+        ),
+    );
+  const fromUrl = clip(params.get("ttclid") || firstString(searchParams?.ttclid), 256);
+  if (fromUrl && !isPreviewClickId(fromUrl) && typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(TTCLID_KEY, JSON.stringify({ value: fromUrl, expiresAt: Date.now() + TTCLID_TTL_MS }));
+    } catch {
+      /* ignore */
+    }
+    return fromUrl;
+  }
+  if (fromUrl && !isPreviewClickId(fromUrl)) return fromUrl;
+  try {
+    if (typeof window === "undefined") return "";
+    const stored = JSON.parse(window.localStorage.getItem(TTCLID_KEY) || "null");
+    if (stored?.value && stored.expiresAt > Date.now() && !isPreviewClickId(stored.value)) {
+      return clip(stored.value, 256);
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
 export function packageToPlanCode(packageValue, parameter = "") {
   const pkg = String(packageValue ?? "").trim().toLowerCase();
   const param = String(parameter ?? "").trim().toLowerCase();
@@ -39,6 +82,15 @@ export function normalizeLandingCampaign(searchParams, defaults) {
   const utmCampaign = clip(firstString(params.utm_campaign));
   const utmContent = clip(firstString(params.utm_content));
   const planCode = packageToPlanCode(packageValue, parameter);
+  const ttclid = captureTtclid(searchParams);
+  const query = new URLSearchParams({
+    utm,
+    package: packageValue,
+    parameter,
+    payment,
+    ...(he ? { he } : {}),
+    ...(ttclid ? { ttclid } : {}),
+  });
 
   return {
     utm,
@@ -51,16 +103,11 @@ export function normalizeLandingCampaign(searchParams, defaults) {
     utm_medium: utmMedium || undefined,
     utm_campaign: utmCampaign || undefined,
     utm_content: utmContent || undefined,
+    ttclid: ttclid || undefined,
     planCode,
     landing: defaults.landing,
-    landingPath: defaults.landingPath,
-    queryString: new URLSearchParams({
-      utm,
-      package: packageValue,
-      parameter,
-      payment,
-      ...(he ? { he } : {}),
-    }).toString(),
+    landingPath: `${defaults.landingPath}?${query.toString()}`,
+    queryString: query.toString(),
   };
 }
 
@@ -87,6 +134,10 @@ export function normalizeLanding1Campaign(searchParams) {
 }
 
 export function attributionForBilling(campaign) {
+  const livePath = typeof window !== "undefined"
+    ? `${window.location.pathname}${window.location.search}`
+    : campaign.landingPath;
+  const ttclid = campaign.ttclid || captureTtclid(typeof window !== "undefined" ? window.location.search : "");
   return {
     utm: campaign.utm,
     utm_source: campaign.utm_source ?? campaign.utm,
@@ -98,7 +149,8 @@ export function attributionForBilling(campaign) {
     payment: campaign.payment,
     ref: campaign.ref,
     landing: campaign.landing,
-    landingPath: campaign.landingPath,
+    landingPath: livePath || campaign.landingPath,
     he: campaign.he,
+    ttclid: ttclid || undefined,
   };
 }

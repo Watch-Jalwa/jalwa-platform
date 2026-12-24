@@ -8,8 +8,10 @@ function canUseStorage() {
 
 export function stampUtmAttribution(attribution) {
   if (!canUseStorage()) return;
+  const ttclid = typeof attribution?.ttclid === "string" ? attribution.ttclid.trim().slice(0, 256) : "";
   const payload = {
     ...attribution,
+    ...(ttclid ? { ttclid } : {}),
     stampedAt: Date.now(),
     expiresAt: Date.now() + TTL_MS,
   };
