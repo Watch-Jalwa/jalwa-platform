@@ -11,7 +11,11 @@ import { PageMotion } from "@/components/page-motion";
 import { PremiumStatusToast } from "@/components/premium-status-toast";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { Ga4Boot } from "@/components/ga4-boot";
+import { GtmBoot } from "@/components/gtm-boot";
 import { TikTokPixelBoot } from "@/components/tiktok-pixel-boot";
+import { GaRuntimeConfig } from "@/app/ga-runtime-config";
+import { GtmRuntimeConfig } from "@/app/gtm-runtime-config";
 import { TikTokRuntimeConfig } from "@/app/tiktok-runtime-config";
 import { Suspense } from "react";
 import "./home-sections.css";
@@ -74,9 +78,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       suppressHydrationWarning
     >
       <head>
+        <GaRuntimeConfig />
+        <GtmRuntimeConfig />
         <TikTokRuntimeConfig />
       </head>
       <body className={campaignShell ? "campaign-shell" : undefined} suppressHydrationWarning>
+        <GtmBoot />
         {campaignShell ? null : <PreviewBanner />}
         <SiteHeader />
         {campaignShell ? null : <JalwaAdSlot />}
@@ -90,6 +97,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <ServiceWorkerRegister />
         <ErrorMonitor />
         <TikTokPixelBoot />
+        <Ga4Boot />
         {campaignShell || isFrontendPreview ? null : <DeviceHeartbeat />}
         {campaignShell || isFrontendPreview || isStaging ? null : <AnalyticsBeacon />}
       </body>

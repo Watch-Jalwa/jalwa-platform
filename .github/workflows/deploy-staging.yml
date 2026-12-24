@@ -195,6 +195,10 @@ jobs:
           upsert_env PAYMENT_PROVIDER mock
           upsert_env ALLOW_MOCK_PAYMENTS true
           upsert_env NEXT_PUBLIC_FRONTEND_PREVIEW false
+          upsert_env GA_MEASUREMENT_ID "G-DD2RBFYCV3"
+          upsert_env NEXT_PUBLIC_GA_MEASUREMENT_ID "G-DD2RBFYCV3"
+          upsert_env GTM_CONTAINER_ID "GTM-MXLDF679"
+          upsert_env NEXT_PUBLIC_GTM_CONTAINER_ID "GTM-MXLDF679"
           upsert_env JALWA_WEB_PORT 3001
           upsert_env POSTGRES_IMAGE pgvector/pgvector:pg16
           upsert_env DB_CONTAINER "$db_container"
