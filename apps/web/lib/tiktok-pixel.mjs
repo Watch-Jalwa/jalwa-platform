@@ -2,6 +2,10 @@
  * Browser TikTok Pixel loader + track helper.
  * Marketing only — never the source of truth for paid entitlements.
  * Failures must never throw into checkout / payment return / auth.
+ *
+ * Stub matches TikTok’s official base code: `ttq` is an Array whose entries the remote
+ * SDK drains on load. A function/`q`-property stub leaves Subscribe stuck and never
+ * sends `pixel/act` after JazzCash return.
  */
 
 export const JALWA_TIKTOK_PIXEL_META = "jalwa-tiktok-pixel-id";
@@ -70,7 +74,10 @@ export function resolveTikTokPixelId(override) {
   return JALWA_TIKTOK_PIXEL_DEFAULT;
 }
 
-/** Install TikTok's standard ttq stub (queue until events.js loads). */
+/**
+ * Official-style stub: Array + setAndDefer. Remote events.js drains array entries.
+ * @see https://ads.tiktok.com/help/ (Events / Pixel base code)
+ */
 function ensureTtqStub() {
   if (typeof window === "undefined") return null;
   try {
@@ -98,8 +105,8 @@ function ensureTtqStub() {
       "grantConsent",
     ];
     ttq.setAndDefer = function setAndDefer(t, method) {
-      t[method] = function (...args) {
-        (t.queue = t.queue || []).push([method].concat(args));
+      t[method] = function () {
+        t.push([method].concat(Array.prototype.slice.call(arguments)));
       };
     };
     for (const method of ttq.methods) {
@@ -182,8 +189,12 @@ function conversionKey(eventName, eventId) {
 
 export function wasTikTokConversionFired(eventName, eventId) {
   try {
-    if (!eventId || typeof sessionStorage === "undefined") return false;
-    return sessionStorage.getItem(conversionKey(eventName, eventId)) === "1";
+    if (!eventId) return false;
+    const key = conversionKey(eventName, eventId);
+    return (
+      (typeof localStorage !== "undefined" && localStorage.getItem(key) === "1") ||
+      (typeof sessionStorage !== "undefined" && sessionStorage.getItem(key) === "1")
+    );
   } catch {
     return false;
   }
@@ -191,8 +202,10 @@ export function wasTikTokConversionFired(eventName, eventId) {
 
 export function markTikTokConversionFired(eventName, eventId) {
   try {
-    if (!eventId || typeof sessionStorage === "undefined") return;
-    sessionStorage.setItem(conversionKey(eventName, eventId), "1");
+    if (!eventId) return;
+    const key = conversionKey(eventName, eventId);
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, "1");
+    if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, "1");
   } catch {
     /* ignore */
   }
@@ -212,7 +225,7 @@ export function logTikTokEvent(eventName, payload = {}, options = {}) {
     }
     const eventId = String(options.event_id ?? "").trim();
     const isConversion = eventName === "Subscribe" || eventName === "CompletePayment";
-    if (isConversion && eventId && wasTikTokConversionFired(eventName, eventId)) {
+    if (isConversion && (!eventId || wasTikTokConversionFired(eventName, eventId))) {
       return false;
     }
     if (eventId) {

@@ -1,4 +1,6 @@
 export const JALWA_TIKTOK_PIXEL_META: string;
+export const JALWA_TIKTOK_DEBUG_META: string;
+export const JALWA_TIKTOK_TEST_EVENT_META: string;
 export const JALWA_TIKTOK_PIXEL_DEFAULT: string;
 
 export function resolveTikTokPixelId(override?: string | null): string;

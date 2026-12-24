@@ -12,7 +12,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "img-src 'self' data: blob: https: https://www.googletagmanager.com https://www.google-analytics.com https://analytics.tiktok.com",
   "media-src 'self' blob: https:",
-  "connect-src 'self' https: wss: https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://stats.g.doubleclick.net https://analytics.tiktok.com https://analytics-ipv6.tiktok.com https://business-api.tiktok.com",
+  "connect-src 'self' https: wss: https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://stats.g.doubleclick.net https://analytics.tiktok.com https://analytics-ipv6.tiktok.com https://analytics-ipv6.tiktokw.us https://business-api.tiktok.com",
   "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.googletagmanager.com",
   "worker-src 'self' blob: https://www.googletagmanager.com",
   "upgrade-insecure-requests",

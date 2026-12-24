@@ -23,9 +23,12 @@ const {
 
 function installMockDom() {
   const store = new Map();
+  const local = new Map();
   const scripts = [];
   const headChildren = [];
   const document = {
+    cookie: "",
+    referrer: "",
     head: {
       appendChild(node) {
         headChildren.push(node);
@@ -55,9 +58,8 @@ function installMockDom() {
       return node;
     },
     querySelector(sel) {
-      if (sel.startsWith(`meta[name="${JALWA_TIKTOK_PIXEL_META}"]`)) {
-        return headChildren.find((n) => n.name === JALWA_TIKTOK_PIXEL_META) ?? null;
-      }
+      const meta = /^meta\[name="([^"]+)"\]$/.exec(sel);
+      if (meta) return headChildren.find((n) => n.name === meta[1]) ?? null;
       const match = /script\[data-jalwa-tiktok-pixel="([^"]+)"\]/.exec(sel);
       if (match) return scripts.find((s) => s.dataset.jalwaTiktokPixel === match[1]) ?? null;
       return null;
@@ -78,13 +80,25 @@ function installMockDom() {
     },
   };
 
-  // When load() inserts before first script, capture into scripts list.
-  const originalCreate = document.createElement.bind(document);
-  document.createElement = (tag) => originalCreate(tag);
-
   globalThis.document = document;
   globalThis.window = {
     document,
+    location: {
+      href: "https://watch-jalwa.com/landing1?utm=T",
+      pathname: "/landing1",
+      search: "?utm=T",
+    },
+    localStorage: {
+      getItem(key) {
+        return local.has(key) ? local.get(key) : null;
+      },
+      setItem(key, value) {
+        local.set(key, String(value));
+      },
+      removeItem(key) {
+        local.delete(key);
+      },
+    },
     get ttq() {
       return this._ttq;
     },
@@ -103,6 +117,8 @@ function installMockDom() {
       store.delete(key);
     },
   };
+  globalThis.localStorage = window.localStorage;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
   return { scripts, headChildren, store };
 }
 
@@ -110,6 +126,7 @@ function clearDom() {
   delete globalThis.window;
   delete globalThis.document;
   delete globalThis.sessionStorage;
+  delete globalThis.localStorage;
 }
 
 test("resolveTikTokPixelId prefers override, then env, then default", () => {
@@ -140,7 +157,6 @@ test("ensureTikTokPixel loads script and fires page once", () => {
   document.head.appendChild(meta);
   assert.equal(headChildren.length, 1);
 
-  // Seed an existing script node so insertBefore path has a parent.
   const seed = document.createElement("script");
   seed.src = "https://example.com/seed.js";
   seed.parentNode = {
@@ -149,7 +165,6 @@ test("ensureTikTokPixel loads script and fires page once", () => {
       return node;
     },
   };
-  // Make getElementsByTagName return seed as first
   document.getElementsByTagName = () => ({ 0: seed, length: 1 });
 
   const id = ensureTikTokPixel();
@@ -158,6 +173,25 @@ test("ensureTikTokPixel loads script and fires page once", () => {
   assert.equal(tiktokScripts.length, 1);
   ensureTikTokPixel();
   assert.equal(scripts.filter((s) => String(s.src).includes("analytics.tiktok.com")).length, 1);
+  clearDom();
+});
+
+test("official Array stub queues page/track for events.js drain", () => {
+  installMockDom();
+  __resetTikTokPixelForTests();
+  const seed = document.createElement("script");
+  seed.parentNode = {
+    insertBefore(node) {
+      return node;
+    },
+  };
+  document.getElementsByTagName = () => ({ 0: seed, length: 1 });
+  ensureTikTokPixel(JALWA_TIKTOK_PIXEL_DEFAULT);
+  assert.equal(Array.isArray(window.ttq), true);
+  assert.equal(window.ttq.queue, undefined);
+  assert.ok(window.ttq.some((entry) => Array.isArray(entry) && entry[0] === "page"));
+  logTikTokEvent("ViewContent", { value: 990 });
+  assert.ok(window.ttq.some((entry) => Array.isArray(entry) && entry[0] === "track" && entry[1] === "ViewContent"));
   clearDom();
 });
 
@@ -181,6 +215,7 @@ test("Subscribe conversion is deduped by event_id", () => {
   assert.equal(logTikTokEvent("Subscribe", { value: 990 }, { event_id: "order-1" }), true);
   assert.equal(logTikTokEvent("Subscribe", { value: 990 }, { event_id: "order-1" }), false);
   assert.equal(wasTikTokConversionFired("Subscribe", "order-1"), true);
+  assert.equal(logTikTokEvent("Subscribe", { value: 990 }), false);
   assert.equal(tracks.length, 1);
   assert.equal(tracks[0].options.event_id, "order-1");
   clearDom();
@@ -236,6 +271,7 @@ test("landing helpers fire only client-approved TikTok events", () => {
   assert.deepEqual(names, ["ViewContent", "InitiateCheckout", "AddPaymentInfo", "Subscribe"]);
   assert.ok(!names.includes("AddToCart"));
   assert.ok(!names.includes("CompletePayment"));
+  assert.equal(tracks[3].options.event_id, "sub-abc");
   clearDom();
 });
 
@@ -251,6 +287,8 @@ test("wiring + CSP + product record cover Jalwa Pixel ID", async () => {
     prompt,
     envExample,
     productMd,
+    pixelLoader,
+    eventsRoute,
   ] = await Promise.all([
     read("apps/web/next.config.ts"),
     read("infrastructure/production/Caddyfile"),
@@ -261,10 +299,14 @@ test("wiring + CSP + product record cover Jalwa Pixel ID", async () => {
     read("apps/web/components/post-jazzcash-auth-prompt.tsx"),
     read(".env.example"),
     read("docs/product/TIKTOK_PIXEL_INTEGRATION.md"),
+    read("apps/web/lib/tiktok-pixel.mjs"),
+    read("apps/web/app/api/campaign/tiktok-event/route.ts"),
   ]);
 
   assert.match(nextConfig, /analytics\.tiktok\.com/);
+  assert.match(nextConfig, /analytics-ipv6\.tiktokw\.us/);
   assert.match(caddy, /analytics\.tiktok\.com/);
+  assert.match(caddy, /analytics-ipv6\.tiktokw\.us/);
   assert.match(layout, /TikTokRuntimeConfig/);
   assert.match(layout, /TikTokPixelBoot/);
   assert.match(boot, /trackLandingView/);
@@ -272,14 +314,18 @@ test("wiring + CSP + product record cover Jalwa Pixel ID", async () => {
   assert.match(callback, /searchParams\.set\("order"/);
   assert.match(prompt, /trackLandingPaymentSuccess/);
   assert.match(envExample, /TIKTOK_PIXEL_ID=DBU5R83C77UCDH70PUCG/);
+  assert.match(envExample, /TIKTOK_EVENTS_API_ACCESS_TOKEN=/);
   assert.match(productMd, /DBU5R83C77UCDH70PUCG/);
   assert.match(productMd, /landing1\?utm=T/);
   assert.match(productMd, /not the official source of truth/i);
   assert.match(productMd, /AddPaymentInfo/);
   assert.match(productMd, /Do not fire.*AddToCart/i);
+  assert.match(pixelLoader, /t\.push\(\[method\]\.concat/);
+  assert.doesNotMatch(pixelLoader, /t\.queue = t\.queue/);
+  assert.match(eventsRoute, /TIKTOK_EVENTS_API|sendTikTokEventsApiEvent/);
   const landingAnalytics = await readFile(new URL("../lib/landing-analytics.mjs", import.meta.url), "utf8");
-  assert.match(landingAnalytics, /logTikTokEvent\("InitiateCheckout"/);
-  assert.match(landingAnalytics, /logTikTokEvent\("AddPaymentInfo"/);
+  assert.match(landingAnalytics, /dualSendTikTok\("InitiateCheckout"/);
+  assert.match(landingAnalytics, /dualSendTikTok\("AddPaymentInfo"/);
   assert.match(landingAnalytics, /activateTikTokSubscribeForEventsManager/);
   assert.doesNotMatch(landingAnalytics, /logTikTokEvent\("AddToCart"/);
   assert.doesNotMatch(landingAnalytics, /logTikTokEvent\("CompletePayment"/);
