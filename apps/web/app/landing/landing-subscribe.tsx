@@ -56,11 +56,6 @@ export function LandingSubscribe({
       stampUtmAttribution(attribution);
       rememberLandingMsisdn(msisdn);
 
-      if (typeof window !== "undefined" && typeof window.gtag === "function") {
-        window.gtag("event", "add_to_cart", { item_id: campaign.planCode, landing: campaign.landing });
-        window.gtag("event", "begin_checkout", { item_id: campaign.planCode, landing: campaign.landing });
-      }
-
       trackLandingCheckoutIntent({
         landing: campaign.landing,
         landingPath: campaign.landingPath,
@@ -195,10 +190,4 @@ export function LandingSubscribe({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </section>
   );
-}
-
-declare global {
-  interface Window {
-    gtag?: (...args: unknown[]) => void;
-  }
 }

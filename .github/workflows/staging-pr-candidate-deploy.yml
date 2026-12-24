@@ -212,6 +212,10 @@ jobs:
           upsert_env ALLOW_MOCK_PAYMENTS true
           upsert_env TIKTOK_PIXEL_ID "DBU5R83C77UCDH70PUCG"
           upsert_env NEXT_PUBLIC_TIKTOK_PIXEL_ID "DBU5R83C77UCDH70PUCG"
+          upsert_env GA_MEASUREMENT_ID "G-DD2RBFYCV3"
+          upsert_env NEXT_PUBLIC_GA_MEASUREMENT_ID "G-DD2RBFYCV3"
+          upsert_env GTM_CONTAINER_ID "GTM-MXLDF679"
+          upsert_env NEXT_PUBLIC_GTM_CONTAINER_ID "GTM-MXLDF679"
           if [[ -n "${JAZZCASH_MERCHANT_ID:-}" ]]; then upsert_env JAZZCASH_MERCHANT_ID "$JAZZCASH_MERCHANT_ID"; fi
           if [[ -n "${JAZZCASH_PASSWORD:-}" ]]; then upsert_env JAZZCASH_PASSWORD "$JAZZCASH_PASSWORD"; fi
           if [[ -n "${JAZZCASH_INTEGRITY_SALT:-}" ]]; then upsert_env JAZZCASH_INTEGRITY_SALT "$JAZZCASH_INTEGRITY_SALT"; fi
