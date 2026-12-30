@@ -10,7 +10,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: jalwa-production
+  group: jalwa-digisphere
   cancel-in-progress: false
 
 env:
@@ -32,14 +32,14 @@ jobs:
       SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - name: Validate Codistan on-prem staging release boundary
+      - name: Validate Digisphere release boundary
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/main || { echo 'Staging deploys must run from main.' >&2; exit 1; }
+          test "$GITHUB_REF" = refs/heads/main || { echo 'Digisphere deploys must run from main.' >&2; exit 1; }
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$APP_DIR" = /opt/codistan/jalwa-platform || { echo 'Managed Codistan staging root must remain /opt/codistan/jalwa-platform.' >&2; exit 1; }
-          test "$USER" = deploy || { echo 'Codistan staging deploy user must remain deploy unless the server access model is deliberately migrated.' >&2; exit 1; }
+          test "$APP_DIR" = /opt/codistan/jalwa-platform || { echo 'Managed Digisphere root must remain /opt/codistan/jalwa-platform.' >&2; exit 1; }
+          test "$USER" = deploy || { echo 'Digisphere deploy user must remain deploy unless the server access model is deliberately migrated.' >&2; exit 1; }
           for name in HOST USER KNOWN_HOSTS SSH_KEY; do
             test -n "${!name:-}" || { echo "Missing staging access value $name" >&2; exit 1; }
           done
@@ -59,7 +59,7 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Build and push immutable staging web image
+      - name: Build and push immutable Digisphere web image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
         with:
           context: .
@@ -80,7 +80,7 @@ jobs:
             NEXT_PUBLIC_ENABLE_WEB_DRM=false
           cache-from: type=gha,scope=prod-web
           cache-to: type=gha,mode=max,scope=prod-web
-      - name: Build and push immutable staging worker image
+      - name: Build and push immutable Digisphere worker image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
         with:
           context: .
@@ -123,7 +123,7 @@ jobs:
           ssh-keygen -F "$HOST" -f ~/.ssh/known_hosts >/dev/null
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -i ~/.ssh/jalwa "$USER@$HOST" true
 
-      - name: Install canonical Codistan staging release assets
+      - name: Install Digisphere release assets
         shell: bash
         run: |
           set -euo pipefail
